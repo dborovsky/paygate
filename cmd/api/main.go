@@ -13,6 +13,7 @@ import (
 
 	"github.com/dborovsky/paygate/internal/config"
 	"github.com/dborovsky/paygate/internal/merchant"
+	"github.com/dborovsky/paygate/internal/payment"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -60,6 +61,12 @@ func run(logger *slog.Logger) error {
 	merchantRepo := merchant.NewRepository(pool)
 	merchantHandler := merchant.NewHandler(merchantRepo, logger)
 	mux.HandleFunc("POST /merchants", merchantHandler.Create)
+
+	paymentRepo := payment.NewRepository(pool)
+	paymentHandler := payment.NewHandler(paymentRepo, logger)
+	mux.Handle("POST /payments", merchantHandler.RequireAPIKey(http.HandlerFunc(paymentHandler.Create)))
+	mux.Handle("GET /payments/{id}", merchantHandler.RequireAPIKey(http.HandlerFunc(paymentHandler.Get)))
+
 	mux.Handle("GET /me", merchantHandler.RequireAPIKey(http.HandlerFunc(merchantHandler.Me)))
 
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
